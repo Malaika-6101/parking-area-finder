@@ -20,7 +20,7 @@ exports.getDashboardStats = async (req, res) => {
             availableSlots += (a > t) ? t : a; 
         });
 
-       const usersSnap = await db.collection('users').where('status', '==', 'Active').get();
+     const usersSnap = await db.collection('users').where('status', '==', true).get();
         const activeUsers = usersSnap.size;
         const occupiedSlots = totalSlots - availableSlots;
 
