@@ -47,10 +47,7 @@ exports.reserveSlot = async (req, res) => {
         const parkingRef = db.collection("parkingAreas").doc(parkingId);
         const reservationRef = db.collection("reservations").doc(customResId);
 
-        // 4. ATOMIC TRANSACTION
-
-
-
+       
 
 // 4. ATOMIC TRANSACTION
         await db.runTransaction(async (transaction) => {
@@ -58,6 +55,14 @@ exports.reserveSlot = async (req, res) => {
             if (!pDoc.exists) throw new Error(`Parking area ${parkingId} not found in database.`);
             if (pDoc.data().availableSlots <= 0) throw new Error("No slots available.");
 
+           
+const parkingData = pDoc.data();
+if (
+    parkingData?.deleted === true || 
+    parkingData?.deleteStatus === "complete"
+) {
+    throw new Error("This parking area has been permanently removed or deleted.");
+}
             const reservationData = {
                 reservationId: customResId,
                 userId, 
@@ -133,99 +138,6 @@ exports.reserveSlot = async (req, res) => {
         }
 
 
-
-
-
-
-//         await db.runTransaction(async (transaction) => {
-//             const pDoc = await transaction.get(parkingRef);
-//             if (!pDoc.exists) throw new Error(`Parking area ${parkingId} not found in database.`);
-//             if (pDoc.data().availableSlots <= 0) throw new Error("No slots available.");
-
-//             const reservationData = {
-//                 reservationId: customResId,
-//                 userId, 
-//                 userName: finalUserName,
-//                 vehicleNumber: vNo,
-//                 parkingId, // CRITICAL: This must match your frontend filter
-//                 status: "pending",
-//                 paymentStatus: isPaid ? "paid" : "unpaid",
-//                 paymentMethod: isPaid ? "Online" : "Cash", 
-//                 paymentGateway: isPaid ? (paymentMethod || "Online") : null,
-//                 accountUsed: isPaid ? (accountNumber || "N/A") : "N/A",
-//                 amount: Number(amount) || 0, 
-//                 expiresAt: isPaid ? null : admin.firestore.Timestamp.fromMillis(expiryTime), 
-//                 createdAt: admin.firestore.FieldValue.serverTimestamp(),
-//                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-//                 bookingType: "online",
-//                 remindersSent: 0,
-//                 isFlagged: false
-//             };
-
-//             transaction.set(reservationRef, reservationData);
-//             transaction.update(parkingRef, { availableSlots: admin.firestore.FieldValue.increment(-1) });
-//         });
-
-//         // 5. TRANSACTION RECORD
-//         if (isPaid) {
-//             await createTransactionRecord(db, {
-//                 reservationId: customResId,
-//                 parkingId,
-//                 userId,
-//                 userName: finalUserName,
-//                 vehicleNumber: vNo,
-//                 amount,
-//                 paymentGateway: paymentMethod,
-//                 accountUsed: accountNumber, 
-//                 type: "prepaid_online"
-//             });
-//         }
-
-
-
-
-// // ... inside reserveSlot, after the transaction succeeds ...
-// // --- Inside the transaction block ---
-// if (isPaid) {
-//     // 1. Get the current date in YYYY-MM-DD format based on local time
-//     const now = new Date();
-//     const year = now.getFullYear();
-//     const month = String(now.getMonth() + 1).padStart(2, '0');
-//     const day = String(now.getDate()).padStart(2, '0');
-    
-//     const todayId = `${year}-${month}-${day}`; // Format: 2026-04-20
-//     const monthId = `${year}-${month}`;       // Format: 2026-04
-
-//     // 2. Build the Document IDs to match your screenshot
-//     // Screenshot format: daily_PARKINGID_YYYY-MM-DD
-//     const dailyDocId = `daily_${parkingId}_${todayId}`;
-//     const monthlyDocId = `monthly_${parkingId}_${monthId}`;
-
-//     const dailyRef = db.collection("revenueAnalytics").doc(dailyDocId);
-//     const monthlyRef = db.collection("revenueAnalytics").doc(monthlyDocId);
-
-//     // 3. Use transaction.set to ensure it creates if it doesn't exist
-//     transaction.set(dailyRef, {
-//         parkingId: parkingId,
-//         totalRevenue: admin.firestore.FieldValue.increment(Number(amount)),
-//         transactionCount: admin.firestore.FieldValue.increment(1),
-//         date: todayId,
-//         lastUpdated: admin.firestore.FieldValue.serverTimestamp()
-//     }, { merge: true });
-
-//     transaction.set(monthlyRef, {
-//         parkingId: parkingId,
-//         totalRevenue: admin.firestore.FieldValue.increment(Number(amount)),
-//         date: monthId,
-//         lastUpdated: admin.firestore.FieldValue.serverTimestamp()
-//     }, { merge: true });
-// }
-
-
-
-
-
-
         // 6. RECEIPT & NOTIFICATION
         const receipt = formatReceipt(customResId, finalUserName, isPaid ? amount : "Pay at Gate", isPaid ? paymentMethod : "Cash", vNo, isPaid ? accountNumber : null);
 
@@ -249,6 +161,7 @@ exports.reserveSlot = async (req, res) => {
         return res.status(400).json({ success: false, message: err.message });
     }
 };
+
 
 exports.updateReservationStatus = async (req, res) => {
   try {

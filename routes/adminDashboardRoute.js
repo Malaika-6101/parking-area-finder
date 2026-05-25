@@ -25,7 +25,8 @@ router.patch('/bookings/:id/status', adminDashboardApisController.updateBookingS
 router.get('/manager-audit-ledger', adminDashboardApisController.getManagerAuditLedger);
 router.post('/send-announcement', adminDashboardApisController.sendAnnouncement);
 router.get('/analytics/booking-chart', adminDashboardApisController.getBookingChartData);
-// router.get('/live-feed/history', adminDashboardApisController.getLiveFeedHistory);
+router.get('/profile/:email', adminDashboardApisController.getAdminProfile);
+router.put('/update-profile', adminDashboardApisController.updateAdminProfile);
 
 router.get('/admin-live-feed/history', adminDashboardApisController.getAdminLiveFeedHistory);
 module.exports = router;

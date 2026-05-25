@@ -82,18 +82,6 @@ exports.getAllUsers = async (req, res) => {
     }
 };
 
-// 3. Update User Status or Profile
-// exports.updateUser = async (req, res) => {
-//     try {
-//         const { id } = req.params;
-//         await db.collection('users').doc(id).update(req.body);
-//         res.status(200).json({ success: true, message: "User updated successfully" });
-//     } catch (error) {
-//         res.status(500).json({ success: false, message: error.message });
-//     }
-// };
-
-
 
 
 
@@ -155,8 +143,6 @@ exports.getManagerRevenue = async (req, res) => {
 
 
 
-
-
 exports.getAllParkingSpots = async (req, res) => {
     try {
         const spotsSnapshot = await db.collection('parkingAreas').get();
@@ -206,38 +192,7 @@ exports.getAllParkingSpots = async (req, res) => {
 
 
 
-// 5. Update Parking Spot Status (Activate/Deactivate)
-// exports.updateSpotStatus = async (req, res) => {
-//     try {
-//         const { id } = req.params; // This will be the parkingId/Doc ID
-//         const { status } = req.body;
 
-//         // Validation: Ensure status is either 'active' or 'inactive'
-//         if (!['active', 'inactive'].includes(status.toLowerCase())) {
-//             return res.status(400).json({ success: false, message: "Invalid status value" });
-//         }
-
-//         const spotRef = db.collection('parkingAreas').doc(id);
-//         const doc = await spotRef.get();
-
-//         if (!doc.exists) {
-//             return res.status(404).json({ success: false, message: "Parking spot not found" });
-//         }
-
-//         await spotRef.update({ 
-//             status: status.toLowerCase(),
-//             updatedAt: new Date().toISOString() 
-//         });
-
-//         res.status(200).json({ 
-//             success: true, 
-//             message: `Spot ${id} is now ${status}` 
-//         });
-//     } catch (error) {
-//         console.error("Error in updateSpotStatus:", error);
-//         res.status(500).json({ success: false, message: error.message });
-//     }
-// };
 
 exports.updateSpotStatus = async (req, res) => {
     try {
@@ -327,7 +282,7 @@ exports.getAllBookings = async (req, res) => {
 };
 
 
-// Ensure 'db' and 'admin' are imported at the top of your controller file
+
 exports.getBookingChartData = async (req, res) => {
   try {
     // 1. Calculate the timestamp for 7 days ago (at the start of that day)
@@ -628,25 +583,7 @@ exports.sendAnnouncement = async (req, res) => {
 };
 
 
-// Inside adminController.js
-// exports.getLiveFeedHistory = async (req, res) => {
-//   try {
-//     const feedSnapshot = await db.collection("adminliveFeed")
-//       .orderBy("timestamp", "desc")
-//       .limit(50) // Fetch the 50 most recent events
-//       .get();
 
-//     const activities = [];
-//     feedSnapshot.forEach(doc => {
-//       activities.push({ id: doc.id, ...doc.data() });
-//     });
-
-//     return res.status(200).json({ success: true, data: activities });
-//   } catch (err) {
-//     console.error("Error fetching live feed history:", err);
-//     return res.status(500).json({ success: false, message: "Server error fetching history." });
-//   }
-// };
 
 
 exports.getAdminLiveFeedHistory = async (req, res) => {
@@ -666,4 +603,85 @@ exports.getAdminLiveFeedHistory = async (req, res) => {
     console.error("Error fetching admin live feed history:", err);
     return res.status(500).json({ success: false, message: "Server error fetching history." });
   }
+};
+
+
+
+exports.getAdminProfile = async (req, res) => {
+    try {
+        const { email } = req.params;
+
+        if (!email) {
+            return res.status(400).json({ success: false, message: "Admin email parameter is required." });
+        }
+
+        // Fetching the user record where the email is the Document ID
+        const userDoc = await db.collection('users').doc(email).get();
+
+        if (!userDoc.exists) {
+            return res.status(404).json({ success: false, message: "Admin profile not found." });
+        }
+
+        const userData = userDoc.data();
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                username: userData.username,
+                phone: userData.phone,
+                email: userData.email,
+                status: userData.status,
+                role: userData.role
+            }
+        });
+
+    } catch (error) {
+        console.error("Error fetching admin profile:", error);
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+
+
+exports.updateAdminProfile = async (req, res) => {
+    try {
+        const { email, username, phone } = req.body;
+
+        if (!email || !username || !phone) {
+            return res.status(400).json({ success: false, message: "Email, username, and phone are required parameters." });
+        }
+
+        const userRef = db.collection('users').doc(email);
+        const userDoc = await userRef.get();
+
+        if (!userDoc.exists) {
+            return res.status(404).json({ success: false, message: "Admin user record not found." });
+        }
+
+        // Explicitly updating only username and phone to protect passwords, tokens, and roles
+        const updatedFields = {
+            username: username,
+            phone: phone,
+            updatedAt: new Date().toISOString()
+        };
+
+        await userRef.update(updatedFields);
+
+        // ==========================================
+        // 🔥 LIVE FEED LOGGING INTEGRATION
+        // ==========================================
+        const adminId = userDoc.data().userId || "admin_system";
+        logActivity(adminId, username, "admin_profile_updated", `Admin updated their profile credentials (Username & Phone)`);
+        // ==========================================
+
+        return res.status(200).json({
+            success: true,
+            message: "Profile updated successfully!",
+            data: updatedFields
+        });
+
+    } catch (error) {
+        console.error("Error updating admin profile:", error);
+        return res.status(500).json({ success: false, message: error.message });
+    }
 };
